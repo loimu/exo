@@ -35,24 +35,6 @@ class MocInterfaceNative : public PlayerInterface
 
     PState state = PState::Offline;
 
-    bool tryConnectToServer(QLocalSocket& socket);
-    void writeInt(QLocalSocket& socket, int command);
-    void writeString(QLocalSocket& socket, const QString& string);
-    bool readPingResponse(QLocalSocket& socket);
-    int readIntResponse(QLocalSocket& socket);
-    QString readStringResponse(QLocalSocket& socket);
-    bool readTagInfo(QLocalSocket& socket, TagInfo& tagInfo);
-    TagInfo readTagResponse(QLocalSocket& socket);
-    TagInfo readFileTagResponse(QLocalSocket& socket, const QString& file);
-    bool sendPingCommand(QLocalSocket& socket);
-    void sendCommand(QLocalSocket& socket, int command);
-    void sendCommandParam(QLocalSocket& socket, int command, int param);
-    void sendCommandParam(QLocalSocket& socket, int command, const QString& param);
-    int sendIntCommand(QLocalSocket& socket, int command);
-    QString sendStringCommand(QLocalSocket& socket, int command);
-    TagInfo sendTagCommand(QLocalSocket& socket);
-    TagInfo sendFileTagCommand(QLocalSocket& socket, const QString& file);
-
 public:
     explicit MocInterfaceNative(QObject* parent = nullptr);
     const QString id() const override;

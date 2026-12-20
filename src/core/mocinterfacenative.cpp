@@ -53,6 +53,15 @@ struct TagInfo
 
 namespace {
 
+bool tryConnectToServer(QLocalSocket& socket) {
+    QString path(QDir::homePath() + QStringLiteral("/.moc/socket2"));
+    socket.connectToServer(path);
+    if(socket.waitForConnected(500)) {
+        return true;
+    }
+    return false;
+}
+
 bool readExact(QLocalSocket& socket, char* data, qint64 size) {
     qint64 offset = 0;
     while(offset < size) {
@@ -189,27 +198,7 @@ bool skipEventPayload(QLocalSocket& socket, int event) {
     }
 }
 
-} // namespace
-
-
-MocInterfaceNative::MocInterfaceNative(QObject* parent) : PlayerInterface(parent),
-    player(QStringLiteral(PLAYER_EXECUTABLE))
-{
-    if(SysUtils::findProcessId(player) < 0)  // check if player is running
-        QProcess::startDetached(player, QStringList{QStringLiteral("-S")});
-    startTimer(1000);
-}
-
-bool MocInterfaceNative::tryConnectToServer(QLocalSocket& socket) {
-    QString path(QDir::homePath() + QStringLiteral("/.moc/socket2"));
-    socket.connectToServer(path);
-    if(socket.waitForConnected(500)) {
-        return true;
-    }
-    return false;
-}
-
-void MocInterfaceNative::writeInt(QLocalSocket& socket, int data) {
+void writeInt(QLocalSocket& socket, int data) {
     QByteArray buf;
     buf.reserve(sizeof(data));
     QDataStream write(&buf, QIODevice::WriteOnly);
@@ -219,28 +208,20 @@ void MocInterfaceNative::writeInt(QLocalSocket& socket, int data) {
     socket.waitForBytesWritten();
 }
 
-void MocInterfaceNative::writeString(QLocalSocket& socket, const QString& string) {
+void writeString(QLocalSocket& socket, const QString& string) {
     QByteArray data(string.toLocal8Bit());
     writeInt(socket, data.size());
     socket.write(data);
     socket.waitForBytesWritten();
 }
 
-bool MocInterfaceNative::readPingResponse(QLocalSocket& socket) {
-    int event;
-    while(readIntValue(socket, event)) {
-        if(event == EV_PONG) {
-            return true;
-        }
-        if(event == EV_BUSY || event == EV_EXIT
-                || !skipEventPayload(socket, event)) {
-            return false;
-        }
-    }
-    return false;
-}
+} // namespace
 
-int MocInterfaceNative::readIntResponse(QLocalSocket& socket) {
+
+namespace serverResponses
+{
+
+int readIntResponse(QLocalSocket& socket) {
     int event;
     while(readIntValue(socket, event)) {
         if(event == EV_DATA) {
@@ -248,14 +229,14 @@ int MocInterfaceNative::readIntResponse(QLocalSocket& socket) {
             return readIntValue(socket, value) ? value : MOCN_ERROR;
         }
         if(event == EV_BUSY || event == EV_EXIT
-                || !skipEventPayload(socket, event)) {
+            || !skipEventPayload(socket, event)) {
             return MOCN_ERROR;
         }
     }
     return MOCN_ERROR;
 }
 
-QString MocInterfaceNative::readStringResponse(QLocalSocket& socket) {
+QString readStringResponse(QLocalSocket& socket) {
     int event;
     while(readIntValue(socket, event)) {
         if(event == EV_DATA) {
@@ -263,18 +244,18 @@ QString MocInterfaceNative::readStringResponse(QLocalSocket& socket) {
             return readStringValue(socket, value) ? value : QString();
         }
         if(event == EV_BUSY || event == EV_EXIT
-                || !skipEventPayload(socket, event)) {
+            || !skipEventPayload(socket, event)) {
             return QString();
         }
     }
     return QString();
 }
 
-bool MocInterfaceNative::readTagInfo(QLocalSocket& socket, TagInfo& tagInfo) {
+bool readTagInfo(QLocalSocket& socket, TagInfo& tagInfo) {
     return readTags(socket, &tagInfo);
 }
 
-TagInfo MocInterfaceNative::readTagResponse(QLocalSocket& socket) {
+TagInfo readTagResponse(QLocalSocket& socket) {
     TagInfo data;
     int event;
     while(readIntValue(socket, event)) {
@@ -283,14 +264,14 @@ TagInfo MocInterfaceNative::readTagResponse(QLocalSocket& socket) {
             return data;
         }
         if(event == EV_BUSY || event == EV_EXIT
-                || !skipEventPayload(socket, event)) {
+            || !skipEventPayload(socket, event)) {
             return TagInfo();
         }
     }
     return TagInfo();
 }
 
-TagInfo MocInterfaceNative::readFileTagResponse(QLocalSocket& socket, const QString& file) {
+TagInfo readFileTagResponse(QLocalSocket& socket, const QString& file) {
     TagInfo data;
     int event;
     while(readIntValue(socket, event)) {
@@ -309,52 +290,64 @@ TagInfo MocInterfaceNative::readFileTagResponse(QLocalSocket& socket, const QStr
             continue;
         }
         if(event == EV_BUSY || event == EV_EXIT
-                || !skipEventPayload(socket, event)) {
+            || !skipEventPayload(socket, event)) {
             return TagInfo();
         }
     }
     return TagInfo();
 }
 
-bool MocInterfaceNative::sendPingCommand(QLocalSocket& socket) {
-    writeInt(socket, CMD_PING);
-    return readPingResponse(socket);
-}
+} // namespace serverResponses
 
-void MocInterfaceNative::sendCommand(QLocalSocket& socket, int command) {
+
+namespace socketCommands
+{
+
+void sendCommand(QLocalSocket& socket, int command) {
     writeInt(socket, command);
 }
 
-void MocInterfaceNative::sendCommandParam(QLocalSocket& socket, int command, int param) {
+void sendCommandParam(QLocalSocket& socket, int command, int param) {
     writeInt(socket, command);
     writeInt(socket, param);
 }
 
-void MocInterfaceNative::sendCommandParam(QLocalSocket& socket, int command, const QString& param) {
+void sendCommandParam(QLocalSocket& socket, int command, const QString& param) {
     writeInt(socket, command);
     writeString(socket, param);
 }
 
-int MocInterfaceNative::sendIntCommand(QLocalSocket& socket, int command) {
+int sendIntCommand(QLocalSocket& socket, int command) {
     writeInt(socket, command);
-    return readIntResponse(socket);
+    return serverResponses::readIntResponse(socket);
 }
 
-QString MocInterfaceNative::sendStringCommand(QLocalSocket& socket, int command) {
+QString sendStringCommand(QLocalSocket& socket, int command) {
     writeInt(socket, command);
-    return readStringResponse(socket);
+    return serverResponses::readStringResponse(socket);
 }
 
-TagInfo MocInterfaceNative::sendTagCommand(QLocalSocket& socket) {
+TagInfo sendTagCommand(QLocalSocket& socket) {
     writeInt(socket, CMD_GET_TAGS);
-    return readTagResponse(socket);
+    return serverResponses::readTagResponse(socket);
 }
 
-TagInfo MocInterfaceNative::sendFileTagCommand(QLocalSocket& socket, const QString& file) {
+TagInfo sendFileTagCommand(QLocalSocket& socket, const QString& file) {
     writeInt(socket, CMD_GET_FILE_TAGS);
     writeString(socket, file);
     writeInt(socket, TAGS_COMMENTS | TAGS_TIME);
-    return readFileTagResponse(socket, file);
+    return serverResponses::readFileTagResponse(socket, file);
+}
+
+} // namespace socketCommands
+
+
+MocInterfaceNative::MocInterfaceNative(QObject* parent) : PlayerInterface(parent),
+    player(QStringLiteral(PLAYER_EXECUTABLE))
+{
+    if(SysUtils::findProcessId(player) < 0)  // check if player is running
+        QProcess::startDetached(player, QStringList{QStringLiteral("-S")});
+    startTimer(1000);
 }
 
 void MocInterfaceNative::runServer() {
@@ -372,16 +365,11 @@ PState MocInterfaceNative::updateInfo() {
         track.caption.clear();
         return state;
     }
-    if(!sendPingCommand(socket)) {
-        socket.disconnectFromServer();
-        return state;
-    }
 
-    int receivedState = sendIntCommand(socket, CMD_GET_STATE);
+    int receivedState = socketCommands::sendIntCommand(socket, CMD_GET_STATE);
     if(receivedState == STATE_STOP) {
         state = PState::Stop;
         track.caption.clear();
-        socket.disconnectFromServer();
         return state;
     }
     else if(receivedState == STATE_PLAY)
@@ -389,20 +377,18 @@ PState MocInterfaceNative::updateInfo() {
     else if(receivedState == STATE_PAUSE)
         state = PState::Pause;
     else {
-        socket.disconnectFromServer();
         return state;
     }
 
-    const int ctime = sendIntCommand(socket, CMD_GET_CTIME);
-    const QString file = sendStringCommand(socket, CMD_GET_SNAME);
+    const int ctime = socketCommands::sendIntCommand(socket, CMD_GET_CTIME);
+    const QString file = socketCommands::sendStringCommand(socket, CMD_GET_SNAME);
     if(!file.isEmpty()) {
         track.isStream = file.startsWith("http") || file.startsWith("ftp");
         track.file = std::move(file);
     }
     const TagInfo tagInfo = file.isEmpty()
                                 ? TagInfo() : track.isStream
-                                      ? sendTagCommand(socket) : sendFileTagCommand(socket, file);
-    socket.disconnectFromServer();
+                                      ? socketCommands::sendTagCommand(socket) : socketCommands::sendFileTagCommand(socket, file);
 
     if(ctime > 0) {
         track.currSec = ctime;
@@ -453,58 +439,45 @@ const QString MocInterfaceNative::id() const {
 void MocInterfaceNative::__method() {\
         QLocalSocket socket;\
         tryConnectToServer(socket);\
-        sendCommand(socket, __option);\
-        socket.disconnectFromServer();\
+        socketCommands::sendCommand(socket, __option);\
 }
 
 SEND_COMMAND(quit, CMD_QUIT)
+SEND_COMMAND(stop, CMD_STOP)
+SEND_COMMAND(pause, CMD_PAUSE)
+SEND_COMMAND(prev, CMD_PREV)
+SEND_COMMAND(next, CMD_NEXT)
 
 #define SEND_COMMAND_PARAM(__method, __option)\
 void MocInterfaceNative::__method(int param) {\
         QLocalSocket socket;\
         tryConnectToServer(socket);\
-        sendCommandParam(socket, __option, param);\
-        socket.disconnectFromServer();\
+        socketCommands::sendCommandParam(socket, __option, param);\
 }
 
 SEND_COMMAND_PARAM(jump, CMD_JUMP_TO)
 SEND_COMMAND_PARAM(seek, CMD_SEEK)
 SEND_COMMAND_PARAM(volume, CMD_SET_MIXER)
 
-#define SEND_COMMAND_PARAM_EMPTY(__method, __option, __final)\
-void MocInterfaceNative::__method() {\
-        QLocalSocket socket;\
-        tryConnectToServer(socket);\
-        sendCommandParam(socket, __option, __final);\
-        socket.disconnectFromServer();\
-}
-
-SEND_COMMAND_PARAM_EMPTY(stop, CMD_STOP, CMD_DISCONNECT)
-SEND_COMMAND_PARAM_EMPTY(pause, CMD_PAUSE, CMD_DISCONNECT)
-SEND_COMMAND_PARAM_EMPTY(prev, CMD_PREV, CMD_DISCONNECT)
-SEND_COMMAND_PARAM_EMPTY(next, CMD_NEXT, CMD_DISCONNECT)
-
 void MocInterfaceNative::playPause() {
     QLocalSocket socket;
     tryConnectToServer(socket);
-    int result = sendIntCommand(socket, CMD_GET_STATE);
+    int result = socketCommands::sendIntCommand(socket, CMD_GET_STATE);
     if(result == STATE_PAUSE) {
-        sendCommandParam(socket, CMD_UNPAUSE, CMD_DISCONNECT);
+        socketCommands::sendCommand(socket, CMD_UNPAUSE);
     }
     else if (result == STATE_PLAY) {
-        sendCommandParam(socket, CMD_PAUSE, CMD_DISCONNECT);
+        pause();
     }
-    socket.disconnectFromServer();
 }
 
 void MocInterfaceNative::changeVolume(int diff) {
     QLocalSocket socket;
     tryConnectToServer(socket);
-    int result = sendIntCommand(socket, CMD_GET_MIXER);
+    int result = socketCommands::sendIntCommand(socket, CMD_GET_MIXER);
     result += diff;
     qBound(0, result, 100);
-    sendCommandParam(socket, CMD_SET_MIXER, result);
-    socket.disconnectFromServer();
+    socketCommands::sendCommandParam(socket, CMD_SET_MIXER, result);
 }
 
 void MocInterfaceNative::showPlayer() {
@@ -527,18 +500,16 @@ static QString resolveFilePath(const QString& file) {
 void MocInterfaceNative::play() {
     QLocalSocket socket;
     tryConnectToServer(socket);
-    sendCommandParam(socket, CMD_PLAY, QString());
-    socket.disconnectFromServer();
+    socketCommands::sendCommandParam(socket, CMD_PLAY, QString());
 }
 
 void MocInterfaceNative::openUri(const QString& file) {
     runServer();
     QLocalSocket socket;
     tryConnectToServer(socket);
-    sendCommand(socket, CMD_LIST_CLEAR);
-    sendCommandParam(socket, CMD_LIST_ADD, resolveFilePath(file));
-    sendCommandParam(socket, CMD_PLAY, QString());
-    socket.disconnectFromServer();
+    socketCommands::sendCommand(socket, CMD_LIST_CLEAR);
+    socketCommands::sendCommandParam(socket, CMD_LIST_ADD, resolveFilePath(file));
+    socketCommands::sendCommandParam(socket, CMD_PLAY, QString());
 }
 
 void MocInterfaceNative::appendFile(const QStringList& files) {
@@ -546,16 +517,15 @@ void MocInterfaceNative::appendFile(const QStringList& files) {
     QLocalSocket socket;
     tryConnectToServer(socket);
     for(const QString& file : files) {
-        sendCommandParam(socket, CMD_LIST_ADD, resolveFilePath(file));
+        socketCommands::sendCommandParam(socket, CMD_LIST_ADD, resolveFilePath(file));
     }
-    socket.disconnectFromServer();
 }
 
 void MocInterfaceNative::clearPlaylist() {
     QLocalSocket socket;
     tryConnectToServer(socket);
-    sendCommand(socket, CMD_LIST_CLEAR);
-    socket.disconnectFromServer();
+    socketCommands::sendCommand(socket, CMD_LIST_CLEAR);
+
 }
 
 void MocInterfaceNative::timerEvent(QTimerEvent* event) {
