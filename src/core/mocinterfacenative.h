@@ -23,7 +23,7 @@
 #include "playerinterface.h"
 
 class QLocalSocket;
-class TagInfo;
+struct TagInfo;
 
 
 class MocInterfaceNative : public PlayerInterface
@@ -37,13 +37,11 @@ class MocInterfaceNative : public PlayerInterface
 
     bool tryConnectToServer(QLocalSocket& socket);
     void writeInt(QLocalSocket& socket, int command);
-    int readInt(QLocalSocket& socket);
     void writeString(QLocalSocket& socket, const QString& string);
-    QString readString(QLocalSocket& socket);
     bool readPingResponse(QLocalSocket& socket);
     int readIntResponse(QLocalSocket& socket);
     QString readStringResponse(QLocalSocket& socket);
-    void readTagInfo(QLocalSocket& socket, TagInfo& tagInfo);
+    bool readTagInfo(QLocalSocket& socket, TagInfo& tagInfo);
     TagInfo readTagResponse(QLocalSocket& socket);
     TagInfo readFileTagResponse(QLocalSocket& socket, const QString& file);
     bool sendPingCommand(QLocalSocket& socket);
