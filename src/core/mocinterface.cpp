@@ -32,8 +32,7 @@ MocInterface::MocInterface(QObject* parent) : PlayerInterface(parent),
     moc(new QProcess(this)),
     player(QStringLiteral(PLAYER_EXECUTABLE))
 {
-    if(SysUtils::findProcessId(player) < 0)  // check if player is running
-        QProcess::startDetached(player, QStringList{QStringLiteral("-S")});
+    runServer();
     moc->setProgram(player);
     moc->setArguments(QStringList { QStringLiteral("-Q"), QStringLiteral(
                                     "%state{a}%a{t}%t{A}%A{f}%file{tt}%tt"

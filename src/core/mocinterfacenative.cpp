@@ -32,6 +32,7 @@
 #include "mocinterfacenative.h"
 
 #define PLAYER_EXECUTABLE "mocp"
+#define SOCKET_LOCATION "/.moc/socket2"
 
 constexpr int MOCN_ERROR = -1;
 constexpr int TAGS_COMMENTS = 0x01;
@@ -54,7 +55,7 @@ struct TagInfo
 namespace {
 
 bool tryConnectToServer(QLocalSocket& socket) {
-    QString path(QDir::homePath() + QStringLiteral("/.moc/socket2"));
+    QString path(QDir::homePath() + QStringLiteral(SOCKET_LOCATION));
     socket.connectToServer(path);
     if(socket.waitForConnected(500)) {
         return true;
@@ -251,16 +252,12 @@ QString readStringResponse(QLocalSocket& socket) {
     return QString();
 }
 
-bool readTagInfo(QLocalSocket& socket, TagInfo& tagInfo) {
-    return readTags(socket, &tagInfo);
-}
-
 TagInfo readTagResponse(QLocalSocket& socket) {
     TagInfo data;
     int event;
     while(readIntValue(socket, event)) {
         if(event == EV_DATA) {
-            readTagInfo(socket, data);
+            readTags(socket, &data);
             return data;
         }
         if(event == EV_BUSY || event == EV_EXIT
@@ -281,7 +278,7 @@ TagInfo readFileTagResponse(QLocalSocket& socket, const QString& file) {
                 return TagInfo();
             }
             if(tagFile == file) {
-                readTagInfo(socket, data);
+                readTags(socket, &data);
                 return data;
             }
             if(!readTags(socket, nullptr)) {
@@ -345,8 +342,7 @@ TagInfo sendFileTagCommand(QLocalSocket& socket, const QString& file) {
 MocInterfaceNative::MocInterfaceNative(QObject* parent) : PlayerInterface(parent),
     player(QStringLiteral(PLAYER_EXECUTABLE))
 {
-    if(SysUtils::findProcessId(player) < 0)  // check if player is running
-        QProcess::startDetached(player, QStringList{QStringLiteral("-S")});
+    runServer();
     startTimer(1000);
 }
 
