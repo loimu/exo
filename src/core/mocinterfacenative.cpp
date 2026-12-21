@@ -37,7 +37,7 @@
 constexpr int MOCN_ERROR = -1;
 constexpr int TAGS_COMMENTS = 0x01;
 constexpr int TAGS_TIME = 0x02;
-constexpr int SOCKET_TIMEOUT = 5000;
+constexpr int SOCKET_TIMEOUT = 500;
 constexpr int MAX_STRING_LENGTH = 65536;
 
 
@@ -57,7 +57,7 @@ namespace {
 bool tryConnectToServer(QLocalSocket& socket) {
     QString path(QDir::homePath() + QStringLiteral(SOCKET_LOCATION));
     socket.connectToServer(path);
-    if(socket.waitForConnected(500)) {
+    if(socket.waitForConnected(SOCKET_TIMEOUT)) {
         return true;
     }
     return false;
@@ -175,7 +175,7 @@ bool skipEventPayload(QLocalSocket& socket, int event) {
     case EV_PLIST_MOVE:
     case EV_QUEUE_MOVE:
         return readStringValue(socket, ignored)
-                && readStringValue(socket, ignored);
+               && readStringValue(socket, ignored);
     case EV_STATE:
     case EV_CTIME:
     case EV_BUSY:
@@ -260,8 +260,7 @@ TagInfo readTagResponse(QLocalSocket& socket) {
             readTags(socket, &data);
             return data;
         }
-        if(event == EV_BUSY || event == EV_EXIT
-            || !skipEventPayload(socket, event)) {
+        if(event == EV_BUSY || event == EV_EXIT || !skipEventPayload(socket, event)) {
             return TagInfo();
         }
     }
@@ -286,8 +285,7 @@ TagInfo readFileTagResponse(QLocalSocket& socket, const QString& file) {
             }
             continue;
         }
-        if(event == EV_BUSY || event == EV_EXIT
-            || !skipEventPayload(socket, event)) {
+        if(event == EV_BUSY || event == EV_EXIT || !skipEventPayload(socket, event)) {
             return TagInfo();
         }
     }
@@ -367,12 +365,11 @@ PState MocInterfaceNative::updateInfo() {
         state = PState::Stop;
         track.caption.clear();
         return state;
-    }
-    else if(receivedState == STATE_PLAY)
+    } else if(receivedState == STATE_PLAY) {
         state = PState::Play;
-    else if(receivedState == STATE_PAUSE)
+    } else if(receivedState == STATE_PAUSE) {
         state = PState::Pause;
-    else {
+    } else {
         return state;
     }
 
@@ -384,11 +381,9 @@ PState MocInterfaceNative::updateInfo() {
     }
     const TagInfo tagInfo = file.isEmpty()
                                 ? TagInfo() : track.isStream
-                                      ? socketCommands::sendTagCommand(socket) : socketCommands::sendFileTagCommand(socket, file);
-
-    if(ctime > 0) {
-        track.currSec = ctime;
-    }
+                                      ? socketCommands::sendTagCommand(socket)
+                                      : socketCommands::sendFileTagCommand(socket, file);
+    if(ctime > 0) { track.currSec = ctime; }
     int trackNumber = 0;
     if(tagInfo.success) {
         if(tagInfo.title.isEmpty() && track.isStream) {
@@ -461,8 +456,7 @@ void MocInterfaceNative::playPause() {
     int result = socketCommands::sendIntCommand(socket, CMD_GET_STATE);
     if(result == STATE_PAUSE) {
         socketCommands::sendCommand(socket, CMD_UNPAUSE);
-    }
-    else if (result == STATE_PLAY) {
+    } else if(result == STATE_PLAY) {
         pause();
     }
 }
