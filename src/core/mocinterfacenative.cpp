@@ -229,8 +229,7 @@ int readIntResponse(QLocalSocket& socket) {
             int value;
             return readIntValue(socket, value) ? value : MOCN_ERROR;
         }
-        if(event == EV_BUSY || event == EV_EXIT
-            || !skipEventPayload(socket, event)) {
+        if(event == EV_BUSY || event == EV_EXIT || !skipEventPayload(socket, event)) {
             return MOCN_ERROR;
         }
     }
@@ -244,8 +243,7 @@ QString readStringResponse(QLocalSocket& socket) {
             QString value;
             return readStringValue(socket, value) ? value : QString();
         }
-        if(event == EV_BUSY || event == EV_EXIT
-            || !skipEventPayload(socket, event)) {
+        if(event == EV_BUSY || event == EV_EXIT || !skipEventPayload(socket, event)) {
             return QString();
         }
     }
